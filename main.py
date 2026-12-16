@@ -1,0 +1,50 @@
+from ultralytics import YOLO
+import streamlit as st
+import numpy as np
+import cv2
+from collections import Counter
+
+st.title("YOLO Object Detection")
+
+file = st.file_uploader(
+    "Upload your Image",
+    type=["jpg", "jpeg", "png", "mp4"]
+)
+
+model = YOLO("yolov8n.pt")
+class_id_lst = []
+for class_id, name in model.names.items():
+    if st.sidebar.checkbox(name, key=f"cls_{class_id}"):
+        class_id_lst.append(class_id)
+
+if file is not None and file.name.split(".")[-1].lower() in ["jpg", "jpeg", "png"]:
+
+    bytes_data = file.getvalue()
+    img_array = np.frombuffer(bytes_data, np.uint8)
+    img = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+    col1, col2 = st.columns(2)
+    with col1:
+        st.subheader("Original Image")
+        st.image(img, channels="BGR")
+
+        results = model.predict(source=img, classes=class_id_lst)
+    with col2:
+        st.subheader("Detection Results")
+
+        for result in results:
+            detected_img = result.plot()
+            st.image(detected_img, channels="BGR")
+            class_ids = result.boxes.cls.cpu().numpy().astype(int)
+
+            object_counts = Counter(
+                result.names[class_id] for class_id in class_ids
+            )
+
+            detection_summary = ", ".join(
+                f"{count} {name}{'s' if count > 1 else ''}"
+                for name, count in object_counts.items()
+            )
+
+            st.write(detection_summary)
+# elif file is not None and file.name.split(".")[-1].lower() in ["mp4"]:
+
