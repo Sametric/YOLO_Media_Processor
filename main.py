@@ -12,6 +12,17 @@ file = st.file_uploader(
 )
 
 model = YOLO("yolov8n.pt")
+def reset_all():
+    for cid in model.names:
+        st.session_state[f"cls_{cid}"] = False
+
+def select_all():
+    for cid in model.names:
+        st.session_state[f"cls_{cid}"] = True
+
+st.sidebar.button("Reset", on_click=reset_all)
+st.sidebar.button("Select All", on_click=select_all)
+
 class_id_lst = []
 for class_id, name in model.names.items():
     if st.sidebar.checkbox(name, key=f"cls_{class_id}"):
