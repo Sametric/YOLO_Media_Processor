@@ -3,6 +3,7 @@ import streamlit as st
 import numpy as np
 import cv2
 from collections import Counter
+import os,tempfile
 
 st.title("YOLO Object Detection")
 
@@ -10,15 +11,19 @@ file = st.file_uploader(
     "Upload your Image",
     type=["jpg", "jpeg", "png", "mp4"]
 )
-
+ext = file.name.split(".")[-1].lower() if file is not None else None
 model = YOLO("yolov8n.pt")
+
+
 def reset_all():
     for cid in model.names:
         st.session_state[f"cls_{cid}"] = False
 
+
 def select_all():
     for cid in model.names:
         st.session_state[f"cls_{cid}"] = True
+
 
 st.sidebar.button("Reset", on_click=reset_all)
 st.sidebar.button("Select All", on_click=select_all)
@@ -57,5 +62,26 @@ if file is not None and file.name.split(".")[-1].lower() in ["jpg", "jpeg", "png
             )
 
             st.write(detection_summary)
-# elif file is not None and file.name.split(".")[-1].lower() in ["mp4"]:
+elif file is not None and ext == "mp4":
+    col1, col2 = st.columns(2)
+    with col1:
+        st.subheader("Original Video")
+        orig_placeholder = st.empty()
+    with col2:
+        st.subheader("Detection Results")
+        det_placeholder = st.empty()
 
+    tfile = tempfile.NamedTemporaryFile(delete=False, suffix=".mp4")
+    tfile.write(file.read())
+    tfile.close()
+
+    vc = cv2.VideoCapture(tfile.name)
+    while vc.isOpened():
+        ret, frame = vc.read()
+        if not ret:
+            break
+        results = model.predict(frame, classes=class_id_lst, verbose=False)
+        orig_placeholder.image(frame, channels="BGR")
+        det_placeholder.image(results[0].plot(), channels="BGR")
+    vc.release()
+    os.remove(tfile.name)
